@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>W2E - Where to eat ?</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; background: #2c3e50; color: white; padding-top: 50px; }
+        .wheel-container { position: relative; cursor: pointer; transition: transform 0.2s; }
+        .wheel-container:hover { transform: scale(1.02); }
+        #arrow { 
+            position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0; border-left: 15px solid transparent;
+            border-right: 15px solid transparent; border-top: 30px solid #e74c3c;
+            z-index: 10; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));
+        }
+        canvas { border-radius: 50%; box-shadow: 0 10px 30px rgba(0,0,0,0.5); background: #fff; }
+        #result { margin-top: 30px; font-size: 2rem; font-weight: bold; min-height: 2.5rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .info { margin-top: 10px; color: #bdc3c7; }
+    </style>
+</head>
+<body>
+
+    <div class="wheel-container" onclick="spin()">
+        <div id="arrow"></div>
+        <canvas id="canvas" width="500" height="500"></canvas>
+    </div>
+    <div id="result">Cliquez pour lancer !</div>
+    <p class="info">Où va-t-on manger aujourd'hui ?</p>
+
+<script>
+    // --- CONFIGURATION ---
+    const items = [
+        { label: "Indien", weight: 0.5 },
+        { label: "Tennis", weight: 2.5 },
+        { label: "Côté Sushi", weight: 1 },
+        { label: "Compose", weight: 1 },
+        { label: "Japonais", weight: 1.5 }
+    ];
+
+    // Palette de couleurs (tu peux en ajouter d'autres ici)
+    const palette = ["#1abc9c", "#3498db", "#9b59b6", "#f1c40f", "#e67e22", "#e74c3c", "#2ecc71"];
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const resultDiv = document.getElementById('result');
+    
+    let currentRotation = 0;
+    let isSpinning = false;
+    const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+
+    function drawWheel() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let startAngle = currentRotation;
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        
+        items.forEach((item, index) => {
+            const sliceAngle = (item.weight / totalWeight) * 2 * Math.PI;
+            
+            // Dessin du quartier
+            ctx.beginPath();
+            ctx.fillStyle = palette[index % palette.length]; // Rotation automatique des couleurs
+            ctx.moveTo(centerX, centerY);
+            ctx.arc(centerX, centerY, centerX, startAngle, startAngle + sliceAngle);
+            ctx.fill();
+            
+            // Bordure discrète
+            ctx.strokeStyle = "rgba(255,255,255,0.2)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Texte
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.rotate(startAngle + sliceAngle / 2);
+            ctx.fillStyle = "white";
+            ctx.font = "bold 18px Arial";
+            ctx.textAlign = "right";
+            // On place le texte vers l'extérieur du cercle
+            ctx.fillText(item.label, centerX - 30, 10);
+            ctx.restore();
+
+            startAngle += sliceAngle;
+        });
+    }
+
+    function spin() {
+        if (isSpinning) return;
+        isSpinning = true;
+        resultDiv.innerText = "🎡 Rotation...";
+
+        const duration = 5000; 
+        const start = performance.now();
+        const extraSpins = (Math.random() * 8 + 7) * 2 * Math.PI; 
+        const initialRotation = currentRotation;
+
+        function animate(timestamp) {
+            let progress = timestamp - start;
+            let t = Math.min(progress / duration, 1);
+            
+            // Ease-out quintique (ralentissement très smooth)
+            let easeOut = 1 - Math.pow(1 - t, 5);
+            
+            currentRotation = initialRotation + (extraSpins * easeOut);
+            drawWheel();
+
+            if (t < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                isSpinning = false;
+                determineWinner();
+            }
+        }
+        requestAnimationFrame(animate);
+    }
+
+    function determineWinner() {
+        // L'aiguille est en haut : l'angle de référence est 1.5 * PI (270°)
+        let normalized = ( (1.5 * Math.PI - currentRotation) % (2 * Math.PI) + (2 * Math.PI) ) % (2 * Math.PI);
+        
+        let cumulativeAngle = 0;
+        for (let item of items) {
+            let sliceAngle = (item.weight / totalWeight) * 2 * Math.PI;
+            if (normalized >= cumulativeAngle && normalized < cumulativeAngle + sliceAngle) {
+                resultDiv.innerText = "✨ " + item.label + " ✨";
+                break;
+            }
+            cumulativeAngle += sliceAngle;
+        }
+    }
+
+    // Premier dessin au chargement
+    drawWheel();
+</script>
+</body>
+</html>
